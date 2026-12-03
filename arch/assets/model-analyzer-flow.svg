@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+<title id="title">Model Analyzer 配置搜索流程</title><desc id="desc">生成运行配置，经 Triton 和 Perf Analyzer 实测，反馈搜索并保存结果。</desc>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3568a8"/></marker><style>.b{fill:#eef5ff;stroke:#3568a8;stroke-width:1.5}.c{fill:#f4f8f5;stroke:#4b8061;stroke-width:1.5}.t{font:16px sans-serif;fill:#172b3a;text-anchor:middle}.s{font:13px sans-serif;fill:#526575;text-anchor:middle}.l{stroke:#3568a8;stroke-width:2;marker-end:url(#a)}</style></defs>
+<rect x="25" y="35" width="185" height="65" rx="8" class="b"/><text x="117" y="62" class="t">解析 CLI / YAML</text><text x="117" y="84" class="s">模型与搜索空间</text>
+<rect x="265" y="35" width="205" height="65" rx="8" class="b"/><text x="367" y="62" class="t">生成 RunConfig</text><text x="367" y="84" class="s">brute / quick / Optuna</text>
+<rect x="525" y="35" width="210" height="65" rx="8" class="b"/><text x="630" y="62" class="t">连接或启动 Triton</text><text x="630" y="84" class="s">local / docker / remote</text>
+<path d="M210 67 H265 M470 67 H525" class="l"/>
+<rect x="50" y="185" width="210" height="65" rx="8" class="c"/><text x="155" y="212" class="t">加载模型配置变体</text><text x="155" y="234" class="s">ModelManager</text>
+<rect x="330" y="185" width="210" height="65" rx="8" class="c"/><text x="435" y="212" class="t">Perf Analyzer 压测</text><text x="435" y="234" class="s">服务与 GPU 指标</text>
+<rect x="610" y="185" width="210" height="65" rx="8" class="c"/><text x="715" y="212" class="t">约束与目标评估</text><text x="715" y="234" class="s">保存 checkpoint</text>
+<rect x="890" y="185" width="210" height="65" rx="8" class="c"/><text x="995" y="212" class="t">最佳配置与报告</text><text x="995" y="234" class="s">排序 / 导出</text>
+<path d="M630 100 V145 H155 V185 M260 217 H330 M540 217 H610 M820 217 H890" class="l"/>
+<path d="M715 185 V135 H367 V100" class="l"/><text x="555" y="128" class="s">反馈测量，继续搜索</text>
+</svg>

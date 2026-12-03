@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="285" viewBox="0 0 1200 285" role="img" aria-labelledby="title desc">
+<title id="title">PyTorch 后端双执行路径</title><desc id="desc">后端按模型类型选择 TorchScript 或 PT2 AOTI，再统一收集输入和返回输出。</desc>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3568a8"/></marker><style>.b{fill:#eef5ff;stroke:#3568a8;stroke-width:1.5}.c{fill:#f4f8f5;stroke:#4b8061;stroke-width:1.5}.t{font:16px sans-serif;fill:#172b3a;text-anchor:middle}.s{font:13px sans-serif;fill:#526575;text-anchor:middle}.l{stroke:#3568a8;stroke-width:2;marker-end:url(#a)}</style></defs>
+<rect x="35" y="95" width="190" height="65" rx="8" class="b"/><text x="130" y="122" class="t">识别模型格式</text><text x="130" y="144" class="s">GetModelInfo</text>
+<rect x="330" y="25" width="230" height="65" rx="8" class="b"/><text x="445" y="52" class="t">TorchScript model.pt</text><text x="445" y="74" class="s">torch::jit::load</text>
+<rect x="330" y="175" width="230" height="65" rx="8" class="b"/><text x="445" y="202" class="t">PT2 model.pt2</text><text x="445" y="224" class="s">AOTI loader / call spec</text>
+<rect x="665" y="25" width="200" height="65" rx="8" class="c"/><text x="765" y="52" class="t">IValue forward</text><text x="765" y="74" class="s">src/pt</text>
+<rect x="665" y="175" width="200" height="65" rx="8" class="c"/><text x="765" y="202" class="t">AOTI runner</text><text x="765" y="224" class="s">src/pt2</text>
+<path d="M225 127 H275 V57 H330 M275 127 V207 H330 M560 57 H665 M560 207 H665" class="l"/>
+<rect x="955" y="95" width="210" height="65" rx="8" class="c"/><text x="1060" y="122" class="t">统一输出响应</text><text x="1060" y="144" class="s">按请求拆分张量</text>
+<path d="M865 57 H910 V127 H955 M865 207 H910 V127" class="l"/>
+</svg>

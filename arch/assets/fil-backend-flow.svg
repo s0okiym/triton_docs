@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="280" viewBox="0 0 1200 280" role="img" aria-labelledby="title desc">
+<title id="title">FIL 后端树模型推理流程</title><desc id="desc">不同格式统一导入 Treelite，根据数据位置选择 CPU 或 GPU nvForest。</desc>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3568a8"/></marker><style>.b{fill:#eef5ff;stroke:#3568a8;stroke-width:1.5}.c{fill:#f4f8f5;stroke:#4b8061;stroke-width:1.5}.t{font:16px sans-serif;fill:#172b3a;text-anchor:middle}.s{font:13px sans-serif;fill:#526575;text-anchor:middle}.l{stroke:#3568a8;stroke-width:2;marker-end:url(#a)}</style></defs>
+<rect x="30" y="35" width="210" height="65" rx="8" class="b"/><text x="135" y="62" class="t">读取树模型</text><text x="135" y="84" class="s">XGBoost / LightGBM / TL</text>
+<rect x="300" y="35" width="190" height="65" rx="8" class="b"/><text x="395" y="62" class="t">Treelite 统一表示</text><text x="395" y="84" class="s">模型级共享</text>
+<rect x="550" y="35" width="250" height="65" rx="8" class="b"/><text x="675" y="62" class="t">创建 CPU/GPU 执行器</text><text x="675" y="84" class="s">nvForest / TreeSHAP</text>
+<path d="M240 67 H300 M490 67 H550" class="l"/>
+<rect x="65" y="175" width="230" height="65" rx="8" class="c"/><text x="180" y="202" class="t">汇集 FP32 批次</text><text x="180" y="224" class="s">input__0</text>
+<rect x="375" y="175" width="230" height="65" rx="8" class="c"/><text x="490" y="202" class="t">选择内存执行位置</text><text x="490" y="224" class="s">transfer_threshold</text>
+<rect x="685" y="175" width="190" height="65" rx="8" class="c"/><text x="780" y="215" class="t">nvForest 预测</text>
+<rect x="955" y="175" width="210" height="65" rx="8" class="c"/><text x="1060" y="202" class="t">输出与可选 SHAP</text><text x="1060" y="224" class="s">必要时跨内存拷贝</text>
+<path d="M675 100 V140 H180 V175 M295 207 H375 M605 207 H685 M875 207 H955" class="l"/>
+</svg>

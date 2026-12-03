@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="270" viewBox="0 0 1200 270" role="img" aria-labelledby="title desc">
+<title id="title">Model Navigator 优化与交付流程</title><desc id="desc">源模型经导出转换、正确性和性能评估形成 Package，再用于 Python 或 Triton。</desc>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3568a8"/></marker><style>.b{fill:#eef5ff;stroke:#3568a8;stroke-width:1.5}.c{fill:#f4f8f5;stroke:#4b8061;stroke-width:1.5}.t{font:16px sans-serif;fill:#172b3a;text-anchor:middle}.s{font:13px sans-serif;fill:#526575;text-anchor:middle}.l{stroke:#3568a8;stroke-width:2;marker-end:url(#a)}</style></defs>
+<rect x="20" y="75" width="170" height="65" rx="8" class="b"/><text x="105" y="102" class="t">源模型与样本</text><text x="105" y="124" class="s">Torch / TF / ONNX</text>
+<rect x="220" y="75" width="170" height="65" rx="8" class="b"/><text x="305" y="102" class="t">导出与转换</text><text x="305" y="124" class="s">Command Pipeline</text>
+<rect x="420" y="75" width="170" height="65" rx="8" class="b"/><text x="505" y="102" class="t">正确性验证</text><text x="505" y="124" class="s">Runner / verify</text>
+<rect x="620" y="75" width="170" height="65" rx="8" class="b"/><text x="705" y="102" class="t">性能测量</text><text x="705" y="124" class="s">延迟 / 吞吐</text>
+<rect x="820" y="75" width="170" height="65" rx="8" class="b"/><text x="905" y="102" class="t">Package 与选择</text><text x="905" y="124" class="s">Workspace / 最佳策略</text>
+<path d="M190 107 H220 M390 107 H420 M590 107 H620 M790 107 H820" class="l"/>
+<rect x="690" y="190" width="200" height="55" rx="8" class="c"/><text x="790" y="213" class="t">Python 原地优化</text><text x="790" y="234" class="s">load_optimized</text>
+<rect x="960" y="190" width="200" height="55" rx="8" class="c"/><text x="1060" y="213" class="t">部署产物</text><text x="1060" y="234" class="s">PyTriton / model store</text>
+<path d="M905 140 V163 H790 V190 M905 163 H1060 V190" class="l"/>
+</svg>

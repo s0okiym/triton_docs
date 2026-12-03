@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="255" viewBox="0 0 1200 255" role="img" aria-labelledby="title desc">
+<title id="title">Core 推理流程</title><desc id="desc">请求校验后经过速率限制和模型调度，由实例执行并异步返回。</desc>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3568a8"/></marker><style>.b{fill:#eef5ff;stroke:#3568a8;stroke-width:1.5}.c{fill:#f4f8f5;stroke:#4b8061;stroke-width:1.5}.t{font:16px sans-serif;fill:#172b3a;text-anchor:middle}.s{font:13px sans-serif;fill:#526575;text-anchor:middle}.l{stroke:#3568a8;stroke-width:2;marker-end:url(#a)}</style></defs>
+<rect x="25" y="45" width="165" height="65" rx="8" class="b"/><text x="107" y="72" class="t">接收异步请求</text><text x="107" y="94" class="s">校验与版本解析</text>
+<rect x="230" y="45" width="170" height="65" rx="8" class="b"/><text x="315" y="72" class="t">速率限制</text><text x="315" y="94" class="s">设备与实例资源</text>
+<rect x="440" y="45" width="190" height="65" rx="8" class="b"/><text x="535" y="72" class="t">每模型调度</text><text x="535" y="94" class="s">动态 / 序列 / 集成</text>
+<rect x="670" y="45" width="170" height="65" rx="8" class="b"/><text x="755" y="72" class="t">实例队列</text><text x="755" y="94" class="s">形成执行批次</text>
+<rect x="880" y="45" width="265" height="65" rx="8" class="b"/><text x="1012" y="72" class="t">后端实例执行</text><text x="1012" y="94" class="s">ModelInstanceExecute</text>
+<path d="M190 77 H230 M400 77 H440 M630 77 H670 M840 77 H880" class="l"/>
+<rect x="295" y="165" width="220" height="60" rx="8" class="c"/><text x="405" y="190" class="t">统计 / 追踪 / 缓存</text><text x="405" y="212" class="s">回收请求与内存</text>
+<rect x="700" y="165" width="200" height="60" rx="8" class="c"/><text x="800" y="190" class="t">响应完成回调</text><text x="800" y="212" class="s">普通或解耦响应</text>
+<path d="M1012 110 V145 H800 V165 M800 145 H405 V165 M515 195 H700" class="l"/>
+</svg>

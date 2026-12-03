@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="290" viewBox="0 0 1200 290" role="img" aria-labelledby="title desc">
+<title id="title">TensorRT-LLM 请求与迭代解码流程</title><desc id="desc">LLM API 提交到 PyExecutor，调度、KV Cache、forward 和采样循环直到请求结束。</desc>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3568a8"/></marker><style>.b{fill:#eef5ff;stroke:#3568a8;stroke-width:1.5}.c{fill:#f4f8f5;stroke:#4b8061;stroke-width:1.5}.t{font:16px sans-serif;fill:#172b3a;text-anchor:middle}.s{font:13px sans-serif;fill:#526575;text-anchor:middle}.l{stroke:#3568a8;stroke-width:2;marker-end:url(#a)}</style></defs>
+<rect x="25" y="35" width="190" height="65" rx="8" class="b"/><text x="120" y="62" class="t">LLM / 服务请求</text><text x="120" y="84" class="s">tokenize / 多模态</text>
+<rect x="270" y="35" width="200" height="65" rx="8" class="b"/><text x="370" y="62" class="t">GenerationExecutor</text><text x="370" y="84" class="s">worker / proxy / rank</text>
+<rect x="525" y="35" width="190" height="65" rx="8" class="b"/><text x="620" y="62" class="t">PyExecutor 队列</text><text x="620" y="84" class="s">后台连续循环</text>
+<path d="M215 67 H270 M470 67 H525" class="l"/>
+<rect x="35" y="175" width="180" height="65" rx="8" class="c"/><text x="125" y="202" class="t">Scheduler</text><text x="125" y="224" class="s">选择 prefill/decode</text>
+<rect x="275" y="175" width="190" height="65" rx="8" class="c"/><text x="370" y="202" class="t">KVCacheManager</text><text x="370" y="224" class="s">分配 / 复用 / 传输</text>
+<rect x="525" y="175" width="180" height="65" rx="8" class="c"/><text x="615" y="202" class="t">ModelEngine</text><text x="615" y="224" class="s">GPU forward</text>
+<rect x="765" y="175" width="160" height="65" rx="8" class="c"/><text x="845" y="202" class="t">Sampler</text><text x="845" y="224" class="s">生成下一 token</text>
+<rect x="985" y="175" width="180" height="65" rx="8" class="c"/><text x="1075" y="202" class="t">更新并返回结果</text><text x="1075" y="224" class="s">流式 / 完成</text>
+<path d="M620 100 V140 H125 V175 M215 207 H275 M465 207 H525 M705 207 H765 M925 207 H985" class="l"/>
+<path d="M845 175 V135 H705 V100" class="l"/><text x="795" y="125" class="s">未完成：下一轮</text>
+</svg>

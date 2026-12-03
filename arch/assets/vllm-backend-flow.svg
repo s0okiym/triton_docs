@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="285" viewBox="0 0 1200 285" role="img" aria-labelledby="title desc">
+<title id="title">vLLM 后端异步生成流程</title><desc id="desc">Triton 请求投递到 vLLM asyncio 引擎，增量结果经响应队列流式返回。</desc>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3568a8"/></marker><style>.b{fill:#eef5ff;stroke:#3568a8;stroke-width:1.5}.c{fill:#f4f8f5;stroke:#4b8061;stroke-width:1.5}.t{font:16px sans-serif;fill:#172b3a;text-anchor:middle}.s{font:13px sans-serif;fill:#526575;text-anchor:middle}.l{stroke:#3568a8;stroke-width:2;marker-end:url(#a)}</style></defs>
+<rect x="25" y="35" width="200" height="65" rx="8" class="b"/><text x="125" y="62" class="t">初始化模型配置</text><text x="125" y="84" class="s">model.json / GPU / LoRA</text>
+<rect x="280" y="35" width="220" height="65" rx="8" class="b"/><text x="390" y="62" class="t">启动 AsyncEngine</text><text x="390" y="84" class="s">独立 asyncio 线程</text>
+<rect x="555" y="35" width="190" height="65" rx="8" class="b"/><text x="650" y="62" class="t">启动响应线程</text><text x="650" y="84" class="s">queue.Queue</text>
+<path d="M225 67 H280 M500 67 H555" class="l"/>
+<rect x="35" y="180" width="190" height="65" rx="8" class="c"/><text x="130" y="207" class="t">Triton execute</text><text x="130" y="229" class="s">decoupled / 不组批</text>
+<rect x="300" y="180" width="220" height="65" rx="8" class="c"/><text x="410" y="207" class="t">提交请求协程</text><text x="410" y="229" class="s">run_coroutine_threadsafe</text>
+<rect x="595" y="180" width="200" height="65" rx="8" class="c"/><text x="695" y="207" class="t">vLLM 连续批处理</text><text x="695" y="229" class="s">generate / encode</text>
+<rect x="870" y="180" width="210" height="65" rx="8" class="c"/><text x="975" y="207" class="t">增量或聚合响应</text><text x="975" y="229" class="s">响应队列 / FINAL</text>
+<path d="M225 212 H300 M520 212 H595 M795 212 H870 M975 180 V135 H650 V100" class="l"/>
+</svg>

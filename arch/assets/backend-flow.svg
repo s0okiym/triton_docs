@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="255" viewBox="0 0 1200 255" role="img" aria-labelledby="title desc">
+<title id="title">Backend 加载与执行生命周期</title><desc id="desc">共享库经三级初始化后执行批次，完成后逐级释放。</desc>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3568a8"/></marker><style>.b{fill:#eef5ff;stroke:#3568a8;stroke-width:1.5}.c{fill:#f4f8f5;stroke:#4b8061;stroke-width:1.5}.t{font:16px sans-serif;fill:#172b3a;text-anchor:middle}.s{font:13px sans-serif;fill:#526575;text-anchor:middle}.l{stroke:#3568a8;stroke-width:2;marker-end:url(#a)}</style></defs>
+<rect x="30" y="35" width="200" height="65" rx="8" class="b"/><text x="130" y="62" class="t">发现共享库</text><text x="130" y="84" class="s">libtriton_name.so</text>
+<rect x="280" y="35" width="180" height="65" rx="8" class="b"/><text x="370" y="62" class="t">Backend 初始化</text><text x="370" y="84" class="s">全局状态</text>
+<rect x="510" y="35" width="180" height="65" rx="8" class="b"/><text x="600" y="62" class="t">Model 初始化</text><text x="600" y="84" class="s">配置与模型状态</text>
+<rect x="740" y="35" width="200" height="65" rx="8" class="b"/><text x="840" y="62" class="t">Instance 初始化</text><text x="840" y="84" class="s">设备与执行状态</text>
+<path d="M230 67 H280 M460 67 H510 M690 67 H740" class="l"/>
+<rect x="155" y="160" width="210" height="65" rx="8" class="c"/><text x="260" y="187" class="t">收集批次输入</text><text x="260" y="209" class="s">BackendInputCollector</text>
+<rect x="495" y="160" width="210" height="65" rx="8" class="c"/><text x="600" y="187" class="t">框架执行</text><text x="600" y="209" class="s">ModelInstanceExecute</text>
+<rect x="835" y="160" width="210" height="65" rx="8" class="c"/><text x="940" y="187" class="t">响应并释放请求</text><text x="940" y="209" class="s">Responder / RequestRelease</text>
+<path d="M840 100 V130 H260 V160 M365 192 H495 M705 192 H835" class="l"/>
+</svg>
