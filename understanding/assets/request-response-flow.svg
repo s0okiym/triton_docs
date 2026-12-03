@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="570" viewBox="0 0 1200 570" role="img" aria-labelledby="title desc">
+<title id="title">Triton 客户端到响应的完整流程</title>
+<desc id="desc">请求经客户端、协议层、Core、调度器、模型实例和后端执行，响应经输出响应器、回调和协议层返回。</desc>
+<defs>
+  <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3568a8"/></marker>
+  <style>
+    .request{fill:#eef5ff;stroke:#3568a8;stroke-width:1.5}.response{fill:#f4f8f5;stroke:#4b8061;stroke-width:1.5}.side{fill:#fff7e8;stroke:#a87424;stroke-width:1.5}
+    .title{font:16px sans-serif;fill:#172b3a;text-anchor:middle}.sub{font:12px sans-serif;fill:#526575;text-anchor:middle}.lane{font:15px sans-serif;fill:#334b5c}.line{fill:none;stroke:#3568a8;stroke-width:2;marker-end:url(#arrow)}.return{fill:none;stroke:#4b8061;stroke-width:2;marker-end:url(#arrow)}
+  </style>
+</defs>
+<text x="35" y="30" class="lane">请求路径</text>
+<rect x="35" y="50" width="160" height="70" rx="8" class="request"/><text x="115" y="77" class="title">Client</text><text x="115" y="99" class="sub">张量 / 参数 / 异步调用</text>
+<rect x="230" y="50" width="160" height="70" rx="8" class="request"/><text x="310" y="77" class="title">HTTP / gRPC</text><text x="310" y="99" class="sub">解析与构造请求</text>
+<rect x="425" y="50" width="160" height="70" rx="8" class="request"/><text x="505" y="77" class="title">Core</text><text x="505" y="99" class="sub">校验 / 版本 / trace</text>
+<rect x="620" y="50" width="160" height="70" rx="8" class="request"/><text x="700" y="77" class="title">Scheduler</text><text x="700" y="99" class="sub">排队 / 组批 / 限速</text>
+<rect x="815" y="50" width="160" height="70" rx="8" class="request"/><text x="895" y="77" class="title">ModelInstance</text><text x="895" y="99" class="sub">每实例一次一批</text>
+<rect x="1010" y="50" width="160" height="70" rx="8" class="request"/><text x="1090" y="77" class="title">Backend</text><text x="1090" y="99" class="sub">收集输入并执行</text>
+<path d="M195 85 H230 M390 85 H425 M585 85 H620 M780 85 H815 M975 85 H1010" class="line"/>
+<rect x="425" y="160" width="250" height="60" rx="8" class="side"/><text x="550" y="185" class="title">可选 Response Cache</text><text x="550" y="207" class="sub">命中时直接返回，跳过后端</text>
+<path d="M505 120 V145 H550 V160" class="line"/>
+<rect x="795" y="160" width="300" height="60" rx="8" class="side"/><text x="945" y="185" class="title">System / CUDA Shared Memory</text><text x="945" y="207" class="sub">同机输入输出减少复制与序列化</text>
+<path d="M945 160 V135 H895 V120" class="line"/>
+<text x="35" y="290" class="lane">响应路径</text>
+<rect x="1010" y="315" width="160" height="70" rx="8" class="response"/><text x="1090" y="342" class="title">Backend 输出</text><text x="1090" y="364" class="sub">框架批次结果</text>
+<rect x="815" y="315" width="160" height="70" rx="8" class="response"/><text x="895" y="342" class="title">OutputResponder</text><text x="895" y="364" class="sub">拆分 / 分配 / 拷贝</text>
+<rect x="620" y="315" width="160" height="70" rx="8" class="response"/><text x="700" y="342" class="title">Core 回调</text><text x="700" y="364" class="sub">统计 / 释放请求</text>
+<rect x="425" y="315" width="160" height="70" rx="8" class="response"/><text x="505" y="342" class="title">HTTP / gRPC</text><text x="505" y="364" class="sub">编码或共享内存描述</text>
+<rect x="230" y="315" width="160" height="70" rx="8" class="response"/><text x="310" y="342" class="title">Client</text><text x="310" y="364" class="sub">同步返回 / 异步回调</text>
+<path d="M1090 120 V285 V315 M1010 350 H975 M815 350 H780 M620 350 H585 M425 350 H390" class="return"/>
+<path d="M550 220 V265 H505 V315" class="return"/>
+<rect x="230" y="450" width="740" height="70" rx="8" class="side"/><text x="600" y="478" class="title">并发边界</text><text x="600" y="501" class="sub">网络与其他实例可重叠；同一实例按批次串行；decoupled 响应以 FINAL 结束</text>
+</svg>
