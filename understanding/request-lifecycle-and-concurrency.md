@@ -50,7 +50,58 @@ Triton 中有三个层次：
 
 还要区分两个容易混淆的“缓存”：TensorRT engine cache、模型仓库缓存等**磁盘复用**只减少构建/加载时间，不代表运行时共享显存；共享 allocator/arena 只复用内存管理结构，也不等于 initializer 只存一份。
 
-### 1.3 源码和官方文档证据
+### 1.3 从计算角度看：共享只读模型，隔离可写执行状态
+
+“只要各实例的计算状态和中间变量独立，就可以共享权重”这个理解基本正确，但范围还要扩大：**每路并发执行需要独立的完整执行上下文和可写资源，不只是中间激活。** 如果权重只读、运行时支持从同一模型表示创建多个执行上下文，那么计算原理上不要求复制权重；实际复制往往是框架 API、并发安全或后端实现的选择。
+
+| 资源 | 通常的共享方式 | 原因 |
+|---|---|---|
+| 只读权重、常量、只读计算图 | 可共享 | 推理只读取，描述“算什么、怎么算” |
+| TensorRT `ICudaEngine`、OpenVINO `CompiledModel` | 可共享，取决于后端实现 | 可从同一模型表示创建多个执行对象 |
+| ExecutionContext、InferRequest | 每实例独立 | 保存当前 shape、profile、输入输出绑定和执行状态 |
+| 中间激活、workspace、输入输出 buffer | 每路执行独立 | 并发写入会互相覆盖 |
+| CUDA stream、event、异步完成队列 | 通常每实例独立 | 划分并同步不同执行流 |
+| 序列状态、KV Cache、采样/RNG 状态 | 每请求或每序列独立 | 是有状态计算的一部分 |
+| allocator、线程池 | 可有条件共享 | 共享管理器不等于共享其分配的 buffer，还需同步和容量控制 |
+
+TensorRT 可以直观表示为：
+
+```text
+共享 ICudaEngine：只读网络 + 权重 + tensor/profile 等编译信息
+实例 0：IExecutionContext + workspace + I/O buffer + stream/event
+实例 1：IExecutionContext + workspace + I/O buffer + stream/event
+```
+
+需要特别注意：
+
+- **权重只读不等于整个模型对象线程安全。** `forward` 可能修改成员变量，自定义算子可能写全局 registry，运行时也可能有内部可变 cache。要区分“数学上的只读权重”和“实现上的可并发对象”。
+- **动态 shape 不改变权重值。** 它改变的是执行计划、当前 shape 和资源需求；TensorRT Backend 因实现选择而禁用动态 engine 共享，不是权重本身无法共享。
+- **独立执行状态不代表资源无限。** 即使完全共享权重，多实例仍会竞争 SM、显存带宽、allocator、CPU 和队列，也仍需要独立 workspace 和请求状态。
+- **自定义后端需要主动实现上述边界。** 将只读对象放进 ModelState 只是第一步，还要保证缓存初始化、对象生命周期、并发调用和异常清理安全。
+
+### 1.4 “权重文件”是否也包含执行相关元信息？
+
+很多部署中称为“权重文件”的制品其实是**完整模型包**，不仅包含权重。即使纯 checkpoint 不含执行图，配套的模型配置也会影响执行方式。
+
+| 模型制品 | 除权重外的典型内容 | 加载/编译后仍需创建 |
+|---|---|---|
+| Safetensors 等纯 checkpoint | 主要是 tensor 名称、shape、dtype、数值和少量 metadata | 模型对象、设备权重、计算图和执行资源 |
+| Hugging Face 模型目录 | `config.json` 的层数、隐藏维度、上下文长度等；还可能有 tokenizer、generation config | 模型结构、并行分片、KV Cache 和引擎状态 |
+| ONNX `.onnx` | 计算图、节点、opset、I/O 签名、动态维度和 initializer | 图优化、EP 分区、pre-packed 权重、allocator 和 Session 状态 |
+| TorchScript `model.pt` | 权重、计算图、算子调用和控制流 | Module 运行时对象、设备 tensor 和执行上下文 |
+| PyTorch PT2 `.pt2` | AOTI 编译代码、权重、call spec 和 I/O 结构 | loader/runner、设备上下文和 I/O 状态 |
+| TensorRT `.plan` | 优化后的网络、权重、tensor/profile 信息及设备相关编译产物 | 每实例 ExecutionContext、workspace、绑定 buffer 和 stream/event |
+| OpenVINO IR `.xml`/`.bin` | XML 保存图和 shape，BIN 保存权重 | 设备相关的 CompiledModel，以及每实例 InferRequest |
+| XGBoost/Treelite | 树结构、split、叶值、类别和输出语义 | 按目标设备转换树布局并创建 nvForest 执行对象 |
+
+因此，**模型文件是否“包含执行信息”与运行后“是否可共享”不是同一个问题**：
+
+- ONNX、TorchScript 等文件中的图结构通常只读，但 Session/Module 实现未必跨实例共享。
+- TensorRT plan 已包含大量执行相关信息，但仍要为每路执行创建上下文和可写资源。
+- 原始 initializer 与运行时 pre-packed/重排后的权重可能不同；文件只有一份，不代表转换后的设备数据也只有一份。
+- 模型文件中的静态配置不能保存某次请求的当前 shape、输入地址、KV Cache 或 stream 状态，这些必须在运行时维护。
+
+### 1.5 源码和官方文档证据
 
 - **TensorRT**：上游 [`model_state.cc`](https://github.com/triton-inference-server/tensorrt_backend/blob/main/src/model_state.cc) 的 `device_engines_` 按 GPU/DLA 缓存，注释明确静态模型共享、动态模型禁用；[`instance_state.h`](https://github.com/triton-inference-server/tensorrt_backend/blob/main/src/instance_state.h) 说明动态 shape 的 engine 由实例持有，并为 profile 创建 execution context。该仓库不在当前工作区，因此此项是对当前上游 `main` 的补充调研，实际发布分支仍需复核。
 - **ONNX Runtime**：`onnxruntime_backend/src/onnxruntime.cc:410` 仍保留“是否可共享 OrtSession”的 FIXME，实例构造在 `onnxruntime.cc:1469` 调用 LoadModel，最终由 `onnxruntime_loader.cc:166` 创建 Session。ORT 官方 [C 文档](https://onnxruntime.ai/docs/get-started/with-c.html) 说明 pre-packed 权重默认按 Session 保存，只有显式使用 `AddInitializer`/`CreatePrepackedWeightsContainer` 等 API 才共享；当前后端没有这些调用。
@@ -60,7 +111,7 @@ Triton 中有三个层次：
 - **vLLM**：`vllm_backend/src/model.py:163` 是每实例初始化入口，`model.py:268` 创建独立 AsyncEngine；未见跨实例引擎或权重缓存。
 - **TensorRT-LLM**：`TensorRT-LLM/tensorrt_llm/executor/base_worker.py:192` 每 worker 创建 executor，`_torch/pyexecutor/model_engine.py:276` 加载模型对象；权重布局还受 `Mapping` 和模型并行实现影响。
 
-### 1.4 如何验证当前部署究竟是几份？
+### 1.6 如何验证当前部署究竟是几份？
 
 1. **先确认发布版本和后端源码。** 共享行为不是 Core 的统一承诺，不能拿另一个后端或另一个版本的结论代替。
 2. **查看实例初始化日志。** 例如 PyTorch 会出现复用 TorchScript Module/Inductor loader 的日志；TensorRT 可观察是否复用 device engine。没有日志时以源码和配置为准。
