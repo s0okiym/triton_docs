@@ -17,23 +17,56 @@ Triton 中有三个层次：
 
 请求自己的输入、输出、序列状态、KV Cache 条目和回调上下文又是另一层数据，**即使权重共享，这些运行状态也不能混为一份**。
 
-### 1.1 权重是否复制，看后端和设备
+### 1.1 同一 GPU 配置多个实例，权重到底共享还是复制？
 
-- **不同 GPU**：每个设备都需要可访问的权重或权重分片，不能把它理解成所有 GPU 共用同一块显存。
-- **同一 GPU 多个实例**：是否复制由后端决定。多实例往往还各自拥有 execution context、workspace、I/O buffer 和缓存，所以即使权重共享也不等于内存不增加。
-- **不同模型版本**：是不同的已加载 Model，通常分别持有运行时资源。
-- **CPU 与 GPU**：主机内存和显存是不同资源池，不能用“模型文件大小”直接推算总占用。
+**只凭 `count: 2, kind: KIND_GPU, gpus: [0]` 无法判断权重份数。** 这个配置只告诉 Core 在同一 GPU 创建两个 `TRITONBACKEND_ModelInstance`；Core 不负责扫描、去重或复制框架内部的权重。真正决定结果的是后端把模型对象放在 ModelState 还是 InstanceState，以及底层运行时提供的共享能力。
 
-当前工作区中的具体例子：
+基于当前工作区源码，并补充调研当前上游 TensorRT Backend，结论如下：
 
-| 后端 | 模型级共享 | 实例级资源 | 权重复制含义 |
+| 后端/引擎 | 同一 GPU 多实例的权重或编译模型 | 默认行为与开关 | 每实例仍独立持有的资源 |
 |---|---|---|---|
-| ONNX Runtime | 配置和 SessionOptions | 每个实例调用 LoadModel 创建独立 `Ort::Session` | 不能假定同设备 Session 共享权重；按实例预算运行时内存 |
-| PyTorch TorchScript | ModelState 管理模型缓存 | 每实例有执行上下文、stream 等 | `ENABLE_WEIGHT_SHARING=true` 时按设备复用同一个 `shared_ptr<torch::jit::Module>`；默认关闭 |
-| OpenVINO | ModelState 按 device 保存 `CompiledModel` | 每实例创建 `ov::InferRequest` | 同设备实例可共享编译模型，同时保有独立请求状态 |
-| vLLM / TensorRT-LLM | 引擎配置 | 每个 worker/rank 有执行资源 | 数据并行通常复制权重，张量/流水并行按 rank 保存分片；另有 KV Cache |
+| **TensorRT Backend** | **静态形状模型共享同一个 `ICudaEngine`；动态形状模型每实例加载自己的 engine** | 默认启用 engine sharing，按 `(GPU ID, DLA core ID)` 缓存；检测到动态维度后禁用共享 | 每个实例/optimization profile 创建独立 `IExecutionContext`，另有 stream、event、I/O buffer、workspace 和 CUDA Graph |
+| **ONNX Runtime Backend** | 每个实例创建独立 `OrtSession`；不能把它当成共享权重 | 共享进程级 `OrtEnv` 和模型级 SessionOptions，但 Session 不共享；当前后端未使用 ORT 的 initializer/pre-packed weights 跨 Session 共享 API | Session、IoBinding、RunOptions、EP 状态和 allocator；ORT 默认按 Session 保存 pre-packed 权重 |
+| **PyTorch TorchScript** | 默认同设备各实例分别 `torch::jit::load`；开启后复用同一个 `torch::jit::Module` | `ENABLE_WEIGHT_SHARING=false` 为默认；设为 `true` 后按“当前模型版本 + 是否 GPU + device index”缓存 `shared_ptr<Module>` | stream、event、输入输出和本次执行状态 |
+| **PyTorch PT2 / AOT Inductor** | 默认每实例创建 `AOTIModelPackageLoader`；开启后同设备复用 loader | 同样使用 `ENABLE_WEIGHT_SHARING`，默认关闭；共享键也是模型版本和设备 | stream、输入输出和 runner 调用状态 |
+| **OpenVINO Backend** | 同一模型版本的同设备实例共享 `ov::CompiledModel`，不会为每实例重新 read/compile | ModelState 以 device 字符串缓存 CompiledModel，无需额外权重共享开关 | 每实例调用 `create_infer_request()`；InferRequest 有自己的输入输出 tensor 和执行状态 |
+| **FIL Backend** | 每实例重新创建 TreeliteModel，并导入自己的 nvForest 执行模型 | ModelState 只共享配置、输出形状和参数，没有跨实例模型对象缓存 | TreeliteModel、nvForest model、RAFT handle/stream、可选 TreeSHAP model |
+| **vLLM Backend** | 每个 TritonPythonModel 实例启动独立 AsyncEngine；适配层没有跨实例权重缓存 | 每个实例都在 `initialize()` 中创建引擎；应按独立引擎预算权重和 KV Cache | vLLM engine、worker、KV Cache、请求队列；TP/PP rank 保存权重分片 |
+| **TensorRT-LLM** | 每个 worker 创建 PyExecutor/ModelEngine 并加载模型，没有通用“同 GPU 实例共享权重”机制 | 由 executor 和 `Mapping`/并行配置决定 rank 拓扑；数据并行是复制，TP/PP 等是按 rank 分片 | ModelEngine、模型对象、KV Cache、CUDA Graph、通信和执行状态 |
+| **自定义 Backend** | 完全由实现决定 | 可以把只读模型放入 ModelState 并缓存，也可以在 InstanceState 中每实例加载 | 由实现保证共享对象的线程安全和生命周期 |
 
-所以，“我只加载一个模型，显存为什么翻倍？”可能是实例数增加；“我开了权重共享，为什么显存仍上涨？”则可能是执行上下文、workspace、激活、I/O 池或 KV Cache 增长。
+这里的“共享”有明确范围：通常是**同一 Server、同一后端、同一模型版本、同一设备**内共享，不是同名模型或相同文件的全局去重。不同模型名、不同版本或不同模型配置默认拥有不同 ModelState，不能据此假定共享。
+
+### 1.2 是哪些因素决定共享或复制？
+
+1. **对象所有权放在哪一层。** Core 提供 `TRITONBACKEND_ModelSetState` 和 `TRITONBACKEND_ModelInstanceSetState`，但不规定权重存哪里。后端把 engine/module 放进 ModelState 并给实例同一个指针，才有共享；在 InstanceInitialize 中独立 load，通常就是独立运行时对象。
+2. **后端是否实现共享缓存。** 多实例本身不会自动触发共享。PyTorch 需要显式开关；FIL/vLLM 当前适配层没有跨实例缓存；OpenVINO/TensorRT 则在 ModelState 中实现了缓存。
+3. **模型格式与形状。** TensorRT 当前实现只对静态形状共享 engine，动态形状直接改变结论。ONNX Runtime 还可能把原始 initializer 转成 pre-packed 权重；即使模型文件相同，这些转换结果默认也按 Session 保存。
+4. **共享键是否一致。** 常见键包括模型版本、GPU ID、设备类型、DLA core 或 OpenVINO target device。跨 GPU 不共享同一块显存；不同版本也不会因为路径相同就自动共享。
+5. **运行时和进程边界。** 同一进程中的 C++ 指针对象可以复用；独立引擎或 worker 不会自动复用普通 CUDA allocation。CUDA IPC 能显式共享指定 buffer，但不会根据“内容相同”自动去重权重。
+6. **并发安全和模型是否有状态。** 只读权重可共享不代表整个模型对象可安全并发。PyTorch 官方后端文档明确提示 `ENABLE_WEIGHT_SHARING` 不应用于 stateful model；自定义后端还必须保护共享缓存并验证并发调用。
+7. **执行资源是否可分离。** 最典型的是 TensorRT 共享只读 `ICudaEngine`，但每个并发实例仍创建独立 `IExecutionContext`；OpenVINO 共享 CompiledModel，但每个 InferRequest 分配自己的 I/O tensor。这是“共享权重且仍能并行”的关键。
+8. **延迟初始化和 allocator 行为。** 权重、workspace、I/O 池或 CUDA Graph 可能在首次请求才分配；caching allocator 也会保留历史高水位。因此启动时看到的内存不一定代表稳态，稳态增量也不能直接等同于权重字节数。
+
+还要区分两个容易混淆的“缓存”：TensorRT engine cache、模型仓库缓存等**磁盘复用**只减少构建/加载时间，不代表运行时共享显存；共享 allocator/arena 只复用内存管理结构，也不等于 initializer 只存一份。
+
+### 1.3 源码和官方文档证据
+
+- **TensorRT**：上游 [`model_state.cc`](https://github.com/triton-inference-server/tensorrt_backend/blob/main/src/model_state.cc) 的 `device_engines_` 按 GPU/DLA 缓存，注释明确静态模型共享、动态模型禁用；[`instance_state.h`](https://github.com/triton-inference-server/tensorrt_backend/blob/main/src/instance_state.h) 说明动态 shape 的 engine 由实例持有，并为 profile 创建 execution context。该仓库不在当前工作区，因此此项是对当前上游 `main` 的补充调研，实际发布分支仍需复核。
+- **ONNX Runtime**：`onnxruntime_backend/src/onnxruntime.cc:410` 仍保留“是否可共享 OrtSession”的 FIXME，实例构造在 `onnxruntime.cc:1469` 调用 LoadModel，最终由 `onnxruntime_loader.cc:166` 创建 Session。ORT 官方 [C 文档](https://onnxruntime.ai/docs/get-started/with-c.html) 说明 pre-packed 权重默认按 Session 保存，只有显式使用 `AddInitializer`/`CreatePrepackedWeightsContainer` 等 API 才共享；当前后端没有这些调用。
+- **PyTorch**：`pytorch_backend/README.md:525` 给出开关和 stateful 限制；`src/pt/model_state.cc:209` 与 `src/pt2/model_state.cc:353` 分别实现同设备 Module/loader 复用，默认值为 false。
+- **OpenVINO**：`openvino_backend/src/openvino.cc:137` 将 CompiledModel 标为实例共享资源，`openvino.cc:480` 从共享 CompiledModel 创建每实例 InferRequest。OpenVINO 官方 [`CompiledModel::create_infer_request`](https://docs.openvino.ai/2025/api/c_cpp_api/classov_1_1_compiled_model.html) 文档说明新请求会分配自己的输入输出 tensor。
+- **FIL**：`fil_backend/src/model.h:169` 的每实例 `RapidsModel::load()` 创建新的 TreeliteModel，`src/model.h:200` 创建 GPU nvForest/TreeSHAP；共享的 `RapidsSharedState` 在 `src/shared_state.h` 中只保存配置。
+- **vLLM**：`vllm_backend/src/model.py:163` 是每实例初始化入口，`model.py:268` 创建独立 AsyncEngine；未见跨实例引擎或权重缓存。
+- **TensorRT-LLM**：`TensorRT-LLM/tensorrt_llm/executor/base_worker.py:192` 每 worker 创建 executor，`_torch/pyexecutor/model_engine.py:276` 加载模型对象；权重布局还受 `Mapping` 和模型并行实现影响。
+
+### 1.4 如何验证当前部署究竟是几份？
+
+1. **先确认发布版本和后端源码。** 共享行为不是 Core 的统一承诺，不能拿另一个后端或另一个版本的结论代替。
+2. **查看实例初始化日志。** 例如 PyTorch 会出现复用 TorchScript Module/Inductor loader 的日志；TensorRT 可观察是否复用 device engine。没有日志时以源码和配置为准。
+3. **做 `count=1` 与 `count=2` 的同机对照。** 固定模型、GPU、batch、warmup 和输入，分别记录加载后及稳定负载后的 GPU used memory、进程 RSS 和后端 memory 指标。
+4. **不要只凭 `nvidia-smi` 的差值断言权重份数。** 差值接近一份权重大小是“可能复制”的信号，差值较小是“可能共享”的信号；延迟分配、allocator 高水位、fragmentation 和其他进程都会造成误判。
+5. **用相同并发做正确性和性能验证。** 共享只读对象仍需确认线程安全；同时记录吞吐、p95/p99、显存和 KV/activation 高水位。
 
 一个实用的估算是分别计算，而不是简单用 `权重文件大小 × 实例数`：
 
@@ -45,6 +78,8 @@ Triton 中有三个层次：
        + LLM 的 KV Cache
        + 同机其他模型的占用
 ```
+
+所以，“我只加载一个模型，显存为什么翻倍？”可能是后端默认每实例加载；“我开了权重共享，为什么显存仍上涨？”则可能是 execution context、workspace、激活、I/O 池、CUDA Graph 或 KV Cache 增长。**共享权重主要减少静态模型内存，不会消除多实例的并发执行成本。**
 
 ## 2. 模型加载：请求到来之前发生了什么
 
