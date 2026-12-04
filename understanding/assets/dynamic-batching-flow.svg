@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
+<title id="title">动态组批与实例等待流程</title><desc id="desc">请求进入优先级队列，组批器形成 payload，经 RateLimiter 和实例队列进入后端。</desc>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3568a8"/></marker><style>.b{fill:#eef5ff;stroke:#3568a8;stroke-width:1.5}.c{fill:#f4f8f5;stroke:#4b8061;stroke-width:1.5}.d{fill:#fff7e8;stroke:#a87424;stroke-width:1.5}.t{font:16px sans-serif;fill:#172b3a;text-anchor:middle}.s{font:13px sans-serif;fill:#526575;text-anchor:middle}.l{fill:none;stroke:#3568a8;stroke-width:2;marker-end:url(#a)}</style></defs>
+<rect x="35" y="35" width="185" height="70" rx="8" class="b"/><text x="127" y="63" class="t">请求入队</text><text x="127" y="86" class="s">缓存 / priority / timeout</text>
+<rect x="275" y="35" width="205" height="70" rx="8" class="b"/><text x="377" y="63" class="t">PolicyQueue</text><text x="377" y="86" class="s">容量 / REJECT / DELAY / 取消</text>
+<rect x="535" y="35" width="205" height="70" rx="8" class="b"/><text x="637" y="63" class="t">GetDynamicBatch</text><text x="637" y="86" class="s">形状 / 大小 / preferred / delay</text>
+<rect x="795" y="35" width="170" height="70" rx="8" class="b"/><text x="880" y="63" class="t">READY Payload</text><text x="880" y="86" class="s">一批原始请求</text>
+<path d="M220 70 H275 M480 70 H535 M740 70 H795" class="l"/>
+<rect x="535" y="160" width="205" height="65" rx="8" class="d"/><text x="637" y="187" class="t">等待剩余 delay</text><text x="637" y="210" class="s">新请求或 timeout 可唤醒</text>
+<path d="M637 105 V160 M740 192 H850 V105" class="l"/>
+<rect x="70" y="310" width="245" height="80" rx="8" class="d"/><text x="192" y="340" class="t">PayloadSlotAvailable</text><text x="192" y="363" class="s">预取：队列低于 2×实例数</text><text x="192" y="382" class="s">非预取：idle consumer credit</text>
+<rect x="410" y="310" width="200" height="80" rx="8" class="c"/><text x="510" y="340" class="t">RateLimiter</text><text x="510" y="363" class="s">资源与跨模型优先级</text><text x="510" y="382" class="s">off 时直接入实例队列</text>
+<rect x="705" y="310" width="200" height="80" rx="8" class="c"/><text x="805" y="340" class="t">InstanceQueue</text><text x="805" y="363" class="s">generic / specific</text><text x="805" y="382" class="s">出队时可二次合并</text>
+<rect x="1000" y="310" width="170" height="80" rx="8" class="c"/><text x="1085" y="340" class="t">BackendThread</text><text x="1085" y="363" class="s">实例 Schedule</text><text x="1085" y="382" class="s">后端 Execute</text>
+<path d="M880 105 V270 H192 V310 M315 350 H410 M610 350 H705 M905 350 H1000" class="l"/>
+<rect x="245" y="485" width="710" height="65" rx="8" class="b"/><text x="600" y="513" class="t">关键区别</text><text x="600" y="536" class="s">预取 slot 不等于实例空闲；RateLimiter 不限制 RPS；同实例仍按批次执行</text>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+<title id="title">RateLimiter 状态与资源仲裁</title><desc id="desc">开启 RateLimiter 后，实例从可用到暂存、分配、执行，再释放资源和执行计数。</desc>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#3568a8"/></marker><style>.b{fill:#eef5ff;stroke:#3568a8;stroke-width:1.5}.c{fill:#f4f8f5;stroke:#4b8061;stroke-width:1.5}.d{fill:#fff7e8;stroke:#a87424;stroke-width:1.5}.t{font:16px sans-serif;fill:#172b3a;text-anchor:middle}.s{font:13px sans-serif;fill:#526575;text-anchor:middle}.l{fill:none;stroke:#3568a8;stroke-width:2;marker-end:url(#a)}</style></defs>
+<rect x="35" y="45" width="190" height="70" rx="8" class="b"/><text x="130" y="73" class="t">EnqueuePayload</text><text x="130" y="96" class="s">generic / specific 请求</text>
+<rect x="285" y="45" width="190" height="70" rx="8" class="b"/><text x="380" y="73" class="t">AVAILABLE</text><text x="380" y="96" class="s">选择可用实例</text>
+<rect x="535" y="45" width="190" height="70" rx="8" class="d"/><text x="630" y="73" class="t">STAGED</text><text x="630" y="96" class="s">全局 scaled priority 队首</text>
+<rect x="785" y="45" width="190" height="70" rx="8" class="b"/><text x="880" y="73" class="t">ALLOCATED</text><text x="880" y="96" class="s">抽象资源全满足</text>
+<rect x="1010" y="45" width="160" height="70" rx="8" class="c"/><text x="1090" y="73" class="t">SCHEDULED</text><text x="1090" y="96" class="s">进入实例队列</text>
+<path d="M225 80 H285 M475 80 H535 M725 80 H785 M975 80 H1010" class="l"/>
+<rect x="470" y="175" width="320" height="70" rx="8" class="d"/><text x="630" y="202" class="t">资源不足：留在 STAGED</text><text x="630" y="226" class="s">不绕过队首选择低优先级实例</text>
+<path d="M630 115 V175" class="l"/>
+<rect x="850" y="315" width="250" height="75" rx="8" class="c"/><text x="975" y="343" class="t">BackendThread 执行</text><text x="975" y="367" class="s">Payload Execute → Backend Execute</text>
+<path d="M1090 115 V270 H975 V315" class="l"/>
+<rect x="475" y="315" width="250" height="75" rx="8" class="c"/><text x="600" y="343" class="t">PayloadRelease</text><text x="600" y="367" class="s">归还资源 / exec_count + 1</text>
+<path d="M850 352 H725" class="l"/>
+<rect x="100" y="315" width="250" height="75" rx="8" class="b"/><text x="225" y="343" class="t">重新 AVAILABLE</text><text x="225" y="367" class="s">有待处理请求则再次 Stage</text>
+<path d="M475 352 H350 M225 315 V255 H380 V115" class="l"/>
+<rect x="250" y="465" width="700" height="55" rx="8" class="b"/><text x="600" y="489" class="t">scaled_priority = exec_count × max(priority, 1)</text><text x="600" y="511" class="s">按批次执行次数加权，不是请求数、GPU 时间或 RPS</text>
+</svg>
